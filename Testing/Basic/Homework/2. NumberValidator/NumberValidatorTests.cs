@@ -1,4 +1,5 @@
-﻿using NUnit.Framework;
+﻿using FluentAssertions;
+using NUnit.Framework;
 using NUnit.Framework.Legacy;
 
 namespace HomeExercise.Tasks.NumberValidator;
@@ -6,199 +7,132 @@ namespace HomeExercise.Tasks.NumberValidator;
 [TestFixture]
 public class NumberValidatorTests
 {
-    [Test, TestCaseSource(nameof(ConstructorInvalidTestCases))]
-    public void Constructor_WithInvalidParameters_ThrowsArgumentException
-        (int precision, int scale, bool onlyPositive)
+    [TestCase(-1, 2, false, TestName = "Precision < 0.")]
+    [TestCase(0, 1, true, TestName = "Precision = 0.")]
+    [TestCase(1, -1, false, TestName = "Scale < 0.")]
+    [TestCase(2, 2, true, TestName = "Precision = scale.")]
+    [TestCase(2, 3, false, TestName = "Scale > precision.")]
+    public void Constructor_WithInvalidParameters_ThrowsArgumentException(int precision, int scale, bool onlyPositive)
     {
         Assert.Throws<ArgumentException>(() => new NumberValidator(precision, scale, onlyPositive));
     }
     
-    [Test, TestCaseSource(nameof(ConstructorValidTestCase))]
-    public void Constructor_WithValidParameters_DoesNotThrowException
-        (int precision, int scale, bool onlyPositive)
+    [TestCase(1, 0, true, TestName = "Минимальные precision = 1 и scale = 0.")]
+    [TestCase(3, 1, false, TestName = "Precision > scale, разрешены отрицательные.")]
+    [TestCase(2, 0, true, TestName = "Только целые числа, scale = 0.")]
+    [TestCase(3, 2, true, TestName = "Scale = precision - 1, максимальная дробная часть.")]
+    public void Constructor_WithValidParameters_DoesNotThrowException(int precision, int scale, bool onlyPositive)
     {
         Assert.DoesNotThrow(() => new NumberValidator(precision, scale, onlyPositive));
     }
     
-    [Test, TestCaseSource(nameof(ScaleValidationValidTestCases))]
-    public void IsValidNumber_ScaleValidation_ValidCases_ReturnsTrue
-        (int precision, int scale, bool onlyPositive, string number)
+    [TestCase(3, 2, true, "1.23", TestName = "Дробная часть = scale.")]
+    [TestCase(3, 2, true, "1.2", TestName = "Дробная часть < scale.")]
+    [TestCase(1, 0, true, "1", TestName = "Количество цифр в дробной части = 0, scale = 0.")]
+    public void IsValidNumber_ScaleValidation_ValidCases_ReturnsTrue(
+        int precision, 
+        int scale, 
+        bool onlyPositive, 
+        string number)
     {
         var validator = new NumberValidator(precision, scale, onlyPositive);
-        ClassicAssert.IsTrue(validator.IsValidNumber(number));
+        validator.IsValidNumber(number).Should().BeTrue();
     }
 
-    [Test, TestCaseSource(nameof(ScaleValidationInvalidTestCases))]
-    public void IsValidNumber_ScaleValidation_InvalidCases_ReturnsFalse
-        (int precision, int scale, bool onlyPositive, string number)
+    [TestCase(17, 2, true, "0.000", TestName = "Количество цифр в дробной части > scale.")]
+    public void IsValidNumber_ScaleValidation_InvalidCases_ReturnsFalse(
+        int precision, 
+        int scale, 
+        bool onlyPositive, 
+        string number)
     {
         var validator = new NumberValidator(precision, scale, onlyPositive);
-        ClassicAssert.IsFalse(validator.IsValidNumber(number));
+        validator.IsValidNumber(number).Should().BeFalse();
     }
 
-    [Test, TestCaseSource(nameof(PrecisionValidationValidTestCases))]
-    public void IsValidNumber_PrecisionValidation_ValidCases_ReturnsTrue
-        (int precision, int scale, bool onlyPositive, string number)
+    [TestCase(1, 0, false, "0", TestName = "Precision = 1, 1 цифра в числе.")]
+    [TestCase(17, 2, true, "0.0", TestName = "Цифр в числе < precision.")]
+    [TestCase(3, 1, true, "+1.2", TestName = "Количество цифр с учетом знака = precision.")]
+    [TestCase(2, 0, false, "00", TestName = "Целое число с нулевыми префиксами.")]
+    [TestCase(3, 1, false, "00.1", TestName = "Дробное число с нулевыми префиксами.")]
+    public void IsValidNumber_PrecisionValidation_ValidCases_ReturnsTrue(
+        int precision, 
+        int scale, 
+        bool onlyPositive, 
+        string number)
     {
         var validator = new NumberValidator(precision, scale, onlyPositive);
-        ClassicAssert.IsTrue(validator.IsValidNumber(number));
+        validator.IsValidNumber(number).Should().BeTrue();
     }
 
-    [Test, TestCaseSource(nameof(PrecisionValidationInvalidTestCases))]
-    public void IsValidNumber_PrecisionValidation_InvalidCases_ReturnsFalse
-        (int precision, int scale, bool onlyPositive, string number)
+    [TestCase(1, 0, false, "00", TestName = "Целых цифр > precision.")]
+    [TestCase(3, 2, true, "00.00", TestName = "Цифр с дробной частью > precision.")]
+    [TestCase(3, 2, true, "+0.00", TestName = "Цифр с учетом знака > precision.")]
+    public void IsValidNumber_PrecisionValidation_InvalidCases_ReturnsFalse(
+        int precision, 
+        int scale, 
+        bool onlyPositive, 
+        string number)
     {
         var validator = new NumberValidator(precision, scale, onlyPositive);
-        ClassicAssert.IsFalse(validator.IsValidNumber(number));
+        validator.IsValidNumber(number).Should().BeFalse();
     }
 
-    [Test, TestCaseSource(nameof(OnlyPositiveValidationValidTestCases))]
-    public void IsValidNumber_OnlyPositiveValidation_ValidCases_ReturnsTrue
-        (int precision, int scale, bool onlyPositive, string number)
+    [TestCase(3, 2, true, "1.2", TestName = "OnlyPositive = true, число положительное, без знака +.")]
+    [TestCase(2, 0, true, "0", TestName = "OnlyPositive = true, число ноль.")]
+    [TestCase(3, 0, true, "+1", TestName = "OnlyPositive = true, число со знаком +.")]
+    [TestCase(3, 2, false, "-1.2", TestName = "OnlyPositive = false, отрицательное число допустимо.")]
+    public void IsValidNumber_OnlyPositiveValidation_ValidCases_ReturnsTrue(
+        int precision, 
+        int scale, 
+        bool onlyPositive, 
+        string number)
     {
         var validator = new NumberValidator(precision, scale, onlyPositive);
-        ClassicAssert.IsTrue(validator.IsValidNumber(number));
+        validator.IsValidNumber(number).Should().BeTrue();
     }
 
-    [Test, TestCaseSource(nameof(OnlyPositiveValidationInvalidTestCases))]
-    public void IsValidNumber_OnlyPositiveValidation_InvalidCases_ReturnsFalse
-        (int precision, int scale, bool onlyPositive, string number)
+    [TestCase(5, 3, true, "-1.23", TestName = "OnlyPositive = true, число отрицательное.")]
+    public void IsValidNumber_OnlyPositiveValidation_InvalidCases_ReturnsFalse(
+        int precision, 
+        int scale, 
+        bool onlyPositive, 
+        string number)
     {
         var validator = new NumberValidator(precision, scale, onlyPositive);
-        ClassicAssert.IsFalse(validator.IsValidNumber(number));
+        validator.IsValidNumber(number).Should().BeFalse();
     }
 
-    [Test, TestCaseSource(nameof(FormatAndSpecialCasesValidTestCases))]
-    public void IsValidNumber_FormatAndSpecialCases_ValidCases_ReturnsTrue
-        (int precision, int scale, bool onlyPositive, string number)
+    [TestCase(4, 2, false, "1.2", TestName = "Число с разделителем - точкой.")]
+    [TestCase(4, 2, false, "1,2", TestName = "Число с разделителем - запятой.")]
+    public void IsValidNumber_FormatAndSpecialCases_ValidCases_ReturnsTrue(
+        int precision, 
+        int scale, 
+        bool onlyPositive, 
+        string number)
     {
         var validator = new NumberValidator(precision, scale, onlyPositive);
-        ClassicAssert.IsTrue(validator.IsValidNumber(number));
+        validator.IsValidNumber(number).Should().BeTrue();
     }
 
-    [Test, TestCaseSource(nameof(FormatAndSpecialCasesInvalidTestCases))]
-    public void IsValidNumber_FormatAndSpecialCases_InvalidCases_ReturnsFalse
-        (int precision, int scale, bool onlyPositive, string number)
+    [TestCase(3, 0, false, "+-1", TestName = "Двойной знак: +-.")]
+    [TestCase(3, 0, false, "-+1", TestName = "Двойной знак: -+.")]
+    [TestCase(4, 0, false, "++1", TestName = "Двойной плюс.")]
+    [TestCase(4, 0, false, "--1", TestName = "Двойной минус.")]
+    [TestCase(3, 1, false, "a1.2", TestName = "Недопустимый символ в начале.")]
+    [TestCase(3, 2, false, ".", TestName = "Только разделитель-точка.")]
+    [TestCase(3, 2, false, ",", TestName = "Только разделитель-запятая.")]
+    [TestCase(1, 0, false, "", TestName = "Пустая строка.")]
+    [TestCase(1, 0, false, null, TestName = "Null строка.")]
+    [TestCase(4, 2, true, "1.2.3", TestName = "Несколько разделителей.")]
+    [TestCase(3, 2, true, "a.sd", TestName = "Строка, не состоящая из цифр.")]
+    public void IsValidNumber_FormatAndSpecialCases_InvalidCases_ReturnsFalse(
+        int precision, 
+        int scale, 
+        bool onlyPositive, 
+        string number)
     {
         var validator = new NumberValidator(precision, scale, onlyPositive);
-        ClassicAssert.IsFalse(validator.IsValidNumber(number));
-    }
-    
-    public static IEnumerable<TestCaseData> ConstructorValidTestCase
-    {
-        get
-        {
-            yield return new TestCaseData(1, 0, true)
-                .SetName("Конструктор с верными параметрами.");
-        }
-    }
-    
-    public static IEnumerable<TestCaseData> ConstructorInvalidTestCases
-    {
-        get
-        {
-            yield return new TestCaseData(-1, 2, false)
-                .SetName("Неверные параметры конструктора. Precision < 0.");
-            yield return new TestCaseData(0, 0, true)
-                .SetName("Неверные параметры конструктора. Precision = 0.");
-            yield return new TestCaseData(1, -1, false)
-                .SetName("Неверные параметры конструктора. Scale < 0.");
-            yield return new TestCaseData(2, 2, true)
-                .SetName("Неверные параметры конструктора. Precision = scale.");
-            yield return new TestCaseData(2, 3, false)
-                .SetName("Неверные параметры конструктора. Scale > precision.");
-        }
-    }
-    
-    public static IEnumerable<TestCaseData> ScaleValidationValidTestCases
-    {
-        get
-        {
-            yield return new TestCaseData(3, 2, true, "1.23")
-                .SetName("Верные параметры. Дробная часть = scale.");
-            yield return new TestCaseData(3, 2, true, "1.2")
-                .SetName("Верные параметры. Дробная часть < scale.");
-            yield return new TestCaseData(1, 0, true, "1")
-                .SetName("Верные параметры. Количество цифр в дробной части = 0, scale = 0.");
-        }
-    }
-
-    public static IEnumerable<TestCaseData> ScaleValidationInvalidTestCases
-    {
-        get
-        {
-            yield return new TestCaseData(17, 2, true, "0.000")
-                .SetName("Неверные параметры. Количество цифр в дробной части > scale.");
-        }
-    }
-
-    public static IEnumerable<TestCaseData> PrecisionValidationValidTestCases
-    {
-        get
-        {
-            yield return new TestCaseData(1, 0, false, "0")
-                .SetName("Верные параметры. Precision = 1, 1 цифра в числе.");
-            yield return new TestCaseData(17, 2, true, "0.0")
-                .SetName("Верные параметры. Precision = 17, цифр в числе меньше.");
-            yield return new TestCaseData(3, 1, true, "+1.2")
-                .SetName("Верные параметры. Precision = 3, количество цифр с учетом знака 3.");
-        }
-    }
-
-    public static IEnumerable<TestCaseData> PrecisionValidationInvalidTestCases
-    {
-        get
-        {
-            yield return new TestCaseData(1, 0, false, "00")
-                .SetName("Неверные параметры. Precision = 1, целых цифр 2.");
-            yield return new TestCaseData(3, 2, true, "00.00")
-                .SetName("Неверные параметры. Precision = 3, цифр с дробной частью 4.");
-            yield return new TestCaseData(3, 2, true, "+0.00")
-                .SetName("Неверные параметры. Precision = 3, количество цифр с учетом знака 4.");
-        }
-    }
-
-    public static IEnumerable<TestCaseData> OnlyPositiveValidationValidTestCases
-    {
-        get
-        {
-            yield return new TestCaseData(4, 2, true, "+1.23")
-                .SetName("Число положительное и OnlyPositive = true. Верно.");
-        }
-    }
-
-    public static IEnumerable<TestCaseData> OnlyPositiveValidationInvalidTestCases
-    {
-        get
-        {
-            yield return new TestCaseData(4, 2, true, "-1.23")
-                .SetName("Число отрицательное и OnlyPositive = true. Неверно.");
-        }
-    }
-
-    public static IEnumerable<TestCaseData> FormatAndSpecialCasesValidTestCases
-    {
-        get
-        {
-            yield return new TestCaseData(3, 1, false, "-1.2")
-                .SetName("Верный формат. Число с разделителем - точкой.");
-            yield return new TestCaseData(3, 1, false, "1,2")
-                .SetName("Верный формат. Число с разделителем - запятой.");
-        }
-    }
-
-    public static IEnumerable<TestCaseData> FormatAndSpecialCasesInvalidTestCases
-    {
-        get
-        {
-            yield return new TestCaseData(3, 2, true, "+-12.3")
-                .SetName("Неверный формат. Двойной знак.");
-            yield return new TestCaseData(1, 0, false, "")
-                .SetName("Неверный формат. Пустая строка.");
-            yield return new TestCaseData(1, 0, false, null)
-                .SetName("Неверный формат. Null строка.");
-            yield return new TestCaseData(3, 2, true, "a.sd")
-                .SetName("Неверный формат. Строка, не состоящая из цифр.");
-        }
+        validator.IsValidNumber(number).Should().BeFalse();
     }
 }

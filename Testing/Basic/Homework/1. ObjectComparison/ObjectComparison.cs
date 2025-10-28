@@ -19,7 +19,8 @@ public class ObjectComparison
         actualTsar.Should().BeEquivalentTo(expectedTsar, options => 
             options
                 .Excluding(p => p.Id)
-                .Excluding(p => p.Parent.Id));
+                .Excluding(p => p.Path.EndsWith("Parent.Id"))
+        );
     }
 
     [Test]
